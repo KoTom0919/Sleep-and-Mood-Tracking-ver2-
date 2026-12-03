@@ -723,6 +723,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const settings = byId("app-settings-modal");
     const mood = byId("mood-settings-modal");
     const transfer = byId("app-transfer-modal");
+    const share = byId("app-share-modal");
+    const panels = {
+        mood: [mood, "mood-settings-open"],
+        transfer: [transfer, "app-data-transfer"],
+        share: [share, "app-share-open"]
+    };
     const checklist = byId("settings-modal");
     const menu = byId("app-guide-menu");
     const topicsList = byId("app-guide-topics");
@@ -796,6 +802,18 @@ document.addEventListener("DOMContentLoaded", () => {
                 ["#app-export", "旧端末で「データを書き出す」を押して、バックアップのJSONファイルを保存します。端末を変更する場合は、クラウドストレージなどで新端末にファイルを移します。"],
                 ["#app-import", "新端末で同じアプリの「設定」→「データの移行」を開き、「データを読み込む」でJSONファイルを選びます。確認画面で続けると、新端末の記録と項目設定がバックアップの内容に置き換わります。"]
             ]
+        },
+        {
+            title: "アプリをシェア",
+            page: "record-nav-button",
+            panel: "share",
+            steps: [
+                ["#app-settings-button", "記録画面の右上にある「設定」を押します。"],
+                ["#app-share-open", "「アプリをシェア」を押すと、共有用のURLとQRコードが表示されます。共有するのはアプリを開くためのリンクです。"],
+                ["#app-copy-url", "「URLをコピー」を押すと、アプリのリンクをLINEやメールなどに貼り付けられます。"],
+                ["#app-native-share", "「共有する」を押すと、対応端末では、送り先やアプリを選べます。この機能が使えないときは「URLをコピー」を使います。"],
+                ["#app-share-qr", "別の端末のカメラなどでQRコードを読み取ると、アプリを開けます。"]
+            ]
         }
     ];
 
@@ -863,7 +881,8 @@ document.addEventListener("DOMContentLoaded", () => {
         target = document.querySelector(selector);
         const insidePrint = printDialog.open;
         if (insidePrint) target = printDialog;
-        const parent = insidePrint ? printDialog : document.body;
+        const insideShare = topic.panel === "share" && step >= 2 && !share.hidden;
+        const parent = insidePrint ? printDialog : insideShare ? share.querySelector('[role="dialog"]') : document.body;
         if (layer.parentElement !== parent) parent.append(layer);
 
         byId("app-guide-progress").textContent = topic.title + "　" + (step + 1) + " / " + topic.steps.length;
@@ -889,12 +908,12 @@ document.addEventListener("DOMContentLoaded", () => {
             if (step === 2 && byId("checklist-list").hidden && byId("checklist-form").hidden) byId("checklist-categories-open").click();
         }
         if (topic.panel) {
-            const panel = topic.panel === "mood" ? mood : transfer;
+            const [panel, openPanel] = panels[topic.panel];
             if (step < 2 && !panel.hidden) panel.hidden = true;
             if (step === 0) settings.hidden = true;
             if (step > 0 && panel.hidden && settings.hidden) byId("app-settings-button").click();
             if (step > 1 && panel.hidden) {
-                byId(topic.panel === "mood" ? "mood-settings-open" : "app-data-transfer").click();
+                byId(openPanel).click();
             }
         }
         displayStep();
@@ -913,11 +932,12 @@ document.addEventListener("DOMContentLoaded", () => {
             settings.hidden = true;
             mood.hidden = true;
             transfer.hidden = true;
+            share.hidden = true;
             menu.showModal();
         } else {
             const fallback = printDialog.open
                 ? byId("print-include-memo")
-                : [checklist, mood, transfer, settings]
+                : [checklist, mood, transfer, share, settings]
                     .find(panel => !panel.hidden)?.querySelector("button[aria-label]") ??
                     (opener.getClientRects().length ? opener : document.querySelector(".bottom-nav-button.active"));
             (lastTarget?.matches("button:not([disabled]), input, select, textarea") && lastTarget.getClientRects().length
@@ -956,11 +976,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!topic || !event.isTrusted) return;
         const button = event.target.closest("button");
         if (topic.panel && step === 0 && button?.id === "app-settings-button") return showStep(1);
-        if (topic.panel && step === 1 && ["mood-settings-open", "app-data-transfer"].includes(button?.id)) {
-            const expected = topic.panel === "mood" ? "mood-settings-open" : "app-data-transfer";
-            if (button.id === expected) showStep(2);
-            return;
-        }
+        if (topic.panel && step === 1 && button?.id === panels[topic.panel][1]) return showStep(2);
         if (!topic.checklist) return;
         if (button?.id === "settings-button") showStep(1);
         else if (["checklist-categories-open", "checklist-standalone-open"].includes(button?.id)) showStep(2);
@@ -983,6 +999,10 @@ document.addEventListener("DOMContentLoaded", () => {
     window.addEventListener("resize", schedulePosition);
     window.visualViewport?.addEventListener("resize", schedulePosition);
     window.visualViewport?.addEventListener("scroll", schedulePosition);
+
+    new MutationObserver(() => {
+        if (topic?.panel === "share" && step >= 2 && share.hidden) finish();
+    }).observe(share, { attributes: true, attributeFilter: ["hidden"] });
 
     new MutationObserver(() => {
         if (topic) displayStep();
