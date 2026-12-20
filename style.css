@@ -1197,21 +1197,11 @@ body.record-view .app {
         width: 28%;
     }
 
-    body.print-without-memo .records-table .memo-column,
-    body.print-without-memo .records-table .memo-cell,
-    body.print-without-memo .records-table thead th:last-child {
-        display: none;
-    }
-
-    body.combined-print .trend-period-section,
-    body.combined-print .trend-print-button,
-    body.combined-print .satisfaction-trend-block,
-    body.combined-print #trend-page canvas,
     #combined-print-dialog {
         display: none !important;
     }
 
-    body.combined-print #trend-page {
+    body.combined-print .report-trend {
         display: block !important;
         break-before: page;
         break-inside: avoid;
@@ -2263,31 +2253,57 @@ body.record-view .app {
     background: #fff;
 }
 
-.print-chart-image {
-    display: none;
+#report-preview[hidden] { display: none; }
+.report-trend .print-chart-image { display: block; width: 100%; height: auto; }
+.report-trend .chart-area { height: auto; min-height: 0; }
+.report-controls {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 12px 8px;
+    background: white;
+    border-bottom: 1px solid #ccd6e6;
 }
-
-body.combined-print #trend-page .trend-block {
-    width: calc(100% * 2 / 3);
-    margin-inline: auto;
+.report-controls button {
+    min-height: 44px;
+    padding: 6px 14px;
+    border: 1px solid #19365f;
+    border-radius: 8px;
+    color: #19365f;
+    background: white;
 }
-
-body.combined-print #trend-page .chart-area {
-    box-sizing: border-box;
-    width: 100%;
-    height: calc(82mm * 2 / 3);
-    min-height: 0;
-    max-height: none;
-    padding: 1px;
-}
+#report-print { color: white; background: #19365f; }
+#report-print:disabled { opacity: .5; }
 
 @media screen {
-    body.combined-print #trend-page {
-        display: block !important;
+    body.combined-print { overflow: hidden; }
+    body.combined-print > :not(#report-preview) { display: none !important; }
+    #report-preview {
         position: fixed;
-        top: 0;
-        left: -10000px;
-        width: 194mm;
-        visibility: hidden;
+        inset: 0;
+        overflow: auto;
+        background: #f4f7fc;
+        padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    }
+    .report-list .records-header, .report-trend .trend-header { display: block; text-align: center; }
+    .report-content { max-width: 880px; margin: auto; padding: 12px; }
+}
+@media print {
+    body.combined-print > :not(#report-preview), .report-controls { display: none !important; }
+    body.combined-print .report-trend .trend-block {
+        width: calc(100% * 2 / 3);
+        margin-inline: auto;
+    }
+    body.combined-print .report-trend .chart-area {
+        box-sizing: border-box;
+        width: 100%;
+        height: calc(82mm * 2 / 3);
+        min-height: 0;
+        max-height: none;
+        padding: 1px;
     }
 }
