@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>睡眠＆体調記録アプリ</title>
 
-    <link rel="stylesheet" href="style.css?v=20261127-combined-print">
+    <link rel="stylesheet" href="style.css?v=20261220-preview">
     <link rel="icon" type="image/png" href="./icon.png">
     <link rel="apple-touch-icon" href="./icon.png">
     <style>
@@ -518,6 +518,15 @@
         </section>
     </main>
 
+    <section id="report-preview" hidden aria-label="印刷プレビュー">
+        <div class="report-controls">
+            <button type="button" id="report-back">戻る</button>
+            <strong>印刷プレビュー</strong>
+            <button type="button" id="report-print">印刷</button>
+        </div>
+        <div class="report-content"></div>
+    </section>
+
     <dialog id="combined-print-dialog" aria-labelledby="combined-print-title">
         <form method="dialog">
             <h2 id="combined-print-title">表とグラフを印刷</h2>
@@ -528,7 +537,7 @@
             </label>
             <div class="combined-print-actions">
                 <button value="cancel">キャンセル</button>
-                <button value="print">印刷</button>
+                <button value="print">プレビュー</button>
             </div>
         </form>
     </dialog>
@@ -714,7 +723,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://kotom0919.github.io/App-menu/app-menu.js?v=4"></script>
-    <script src="script.js?v=20261127-print-graph-fix"></script>
+    <script src="script.js?v=20261220-preview"></script>
     <script defer src="https://kotom0919.github.io/App-menu/notices.js"></script>
     <script>
 document.addEventListener("DOMContentLoaded", () => {

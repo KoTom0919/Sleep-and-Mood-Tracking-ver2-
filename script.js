@@ -151,10 +151,6 @@ document.addEventListener("DOMContentLoaded", function () {
     let selectedMood = null;
     let messageTimer = null;
 
-    let sleepChart = null;
-    let moodChart = null;
-    let satisfactionChart = null;
-    let categoryChart = null;
 
     const recordPage = document.getElementById("record-page");
     const listPage = document.getElementById("list-page");
@@ -290,8 +286,6 @@ document.addEventListener("DOMContentLoaded", function () {
     const saveMessage = document.getElementById("save-message");
     const recordActionBar = document.getElementById("record-action-bar");
 
-    const recordsTableBody = document.getElementById("records-table-body");
-    const noRecordsMessage = document.getElementById("no-records-message");
     const listStartDate = document.getElementById("list-start-date");
     const listEndDate = document.getElementById("list-end-date");
     const updateListButton = document.getElementById("update-list-button");
@@ -302,14 +296,8 @@ document.addEventListener("DOMContentLoaded", function () {
     const updateTrendButton = document.getElementById("update-trend-button");
     const trendPrintButton = document.getElementById("trend-print-button");
 
-    const sleepChartCanvas = document.getElementById("sleep-chart");
-    const moodChartCanvas = document.getElementById("mood-chart");
     const moodChartMode = document.getElementById("mood-chart-mode");
-    const moodChartNote = document.getElementById("mood-chart-note");
-    const satisfactionChartCanvas = document.getElementById("satisfaction-chart");
-    const categoryChartCanvas = document.getElementById("category-chart");
     const categoryChartMode = document.getElementById("category-chart-mode");
-    const categoryChartNote = document.getElementById("category-chart-note");
 
     function readRecords() {
         try {
@@ -722,8 +710,7 @@ document.addEventListener("DOMContentLoaded", function () {
         listEndDate.value = formatDate(today);
     }
 
-        function updateConditionColumns(dates) {
-        const table = document.getElementById("records-table");
+    function updateConditionColumns(dates, table) {
         const header = table.tHead.rows[0];
         const colgroup = table.querySelector("colgroup");
 
@@ -763,7 +750,9 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
 
-    function renderRecordsTable(startDate = listStartDate.value, endDate = listEndDate.value) {
+    function renderRecordsTable(startDate = listStartDate.value, endDate = listEndDate.value, root = listPage) {
+        const recordsTableBody = root.querySelector("tbody");
+        const noRecordsMessage = root.querySelector(".no-records-message");
         records = readRecords();
 
         recordsTableBody.innerHTML = "";
@@ -783,7 +772,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 );
             })
             .sort();
-                    const { categories, standaloneItems } = updateConditionColumns(dates);
+        const { categories, standaloneItems } = updateConditionColumns(dates, recordsTableBody.closest("table"));
 
         if (dates.length === 0) {
             noRecordsMessage.textContent =
@@ -905,7 +894,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function createChartOptions(minimum, maximum, stepSize, yAxisTitle, forPrint) {
         return {
-            responsive: true,
+            responsive: !forPrint,
             maintainAspectRatio: false,
             animation: forPrint ? false : { duration: 300 },
             interaction: {
@@ -946,33 +935,14 @@ document.addEventListener("DOMContentLoaded", function () {
         };
     }
 
-    function destroyTrendCharts() {
-        if (sleepChart) {
-            sleepChart.destroy();
-            sleepChart = null;
-        }
-
-        if (moodChart) {
-            moodChart.destroy();
-            moodChart = null;
-        }
-
-        if (satisfactionChart) {
-            satisfactionChart.destroy();
-            satisfactionChart = null;
-        }
-
-        if (categoryChart) {
-            categoryChart.destroy();
-            categoryChart = null;
-        }
-    }
-
     function renderTrendCharts(
         startDate = trendStartDate.value,
         endDate = trendEndDate.value,
-        forPrint = false
+        root = trendPage
     ) {
+        const forPrint = root !== trendPage;
+        const moodChartNote = root.querySelector("#mood-chart-note");
+        const categoryChartNote = root.querySelector("#category-chart-note");
         if (typeof Chart === "undefined") {
             window.alert(
                 "グラフ機能を読み込めませんでした。通信環境を確認してください。"
@@ -1068,7 +1038,7 @@ document.addEventListener("DOMContentLoaded", function () {
         categoryChartNote.hidden = categoryNotes.length === 0;
         categoryChartNote.textContent = categoryNotes.join(" ");
 
-        destroyTrendCharts();
+        root.querySelectorAll("canvas").forEach(canvas => Chart.getChart(canvas)?.destroy());
 
         const sleepOptions = createChartOptions(12, 36, 1, "時刻", forPrint);
         sleepOptions.plugins.legend.display = true;
@@ -1084,7 +1054,7 @@ document.addEventListener("DOMContentLoaded", function () {
             }
         };
 
-        sleepChart = new Chart(sleepChartCanvas, {
+        new Chart(root.querySelector("#sleep-chart"), {
             type: "line",
             data: {
                 labels: labels,
@@ -1158,7 +1128,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 }
             }
         };
-        moodChart = new Chart(moodChartCanvas, {
+        new Chart(root.querySelector("#mood-chart"), {
             type: "line",
             data: {
                 labels: labels,
@@ -1178,7 +1148,7 @@ document.addEventListener("DOMContentLoaded", function () {
             options: moodOptions
         });
 
-        satisfactionChart = new Chart(satisfactionChartCanvas, {
+        new Chart(root.querySelector("#satisfaction-chart"), {
             type: "line",
             data: {
                 labels: labels,
@@ -1220,7 +1190,7 @@ document.addEventListener("DOMContentLoaded", function () {
             }
         };
 
-        categoryChart = new Chart(categoryChartCanvas, {
+        new Chart(root.querySelector("#category-chart"), {
             type: "line",
             data: {
                 labels,
@@ -1234,7 +1204,6 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     function hideAllPages() {
-        if (document.body.classList.contains("combined-print")) clearCombinedPrint();
         recordPage.hidden = true;
         listPage.hidden = true;
         trendPage.hidden = true;
@@ -1726,80 +1695,89 @@ document.addEventListener("DOMContentLoaded", function () {
     printButton.addEventListener("click", () => openPrintDialog(listStartDate.value, listEndDate.value));
     trendPrintButton.addEventListener("click", () => openPrintDialog(trendStartDate.value, trendEndDate.value));
 
-    printDialog.addEventListener("close", () => {
-        if (printDialog.returnValue !== "print") {
-            return;
-        }
+    const preview = document.getElementById("report-preview");
+    const content = preview.querySelector(".report-content");
+    const back = document.getElementById("report-back");
+    const printReport = document.getElementById("report-print");
+    let returnFocus;
 
-        if (activePrint) clearCombinedPrint();
-        const job = {};
-        activePrint = job;
-        document.body.classList.add("combined-print");
-        document.body.classList.toggle("print-without-memo", !printIncludeMemo.checked);
+    function closePreview() {
+        preview.hidden = true;
+        document.body.classList.remove("combined-print");
+        content.replaceChildren();
+        returnFocus?.focus({ preventScroll: true });
+    }
 
+    back.addEventListener("click", closePreview);
+    preview.addEventListener("keydown", event => {
+        if (event.key === "Escape") closePreview();
+    });
+    // Keep the preview usable even when iOS ignores print() and fires no events.
+    printReport.addEventListener("click", () => window.print());
+
+    printDialog.addEventListener("close", async () => {
+        if (printDialog.returnValue !== "print") return;
+        returnFocus = trendPage.hidden ? printButton : trendPrintButton;
+        const list = listPage.cloneNode(true);
+        const trend = trendPage.cloneNode(true);
+        const canvases = trend.querySelectorAll("canvas");
+        let attached = false;
         try {
-            if (!renderTrendCharts(...selectedPrintPeriod, true)) {
-                clearCombinedPrint();
-                return;
+            list.hidden = trend.hidden = false;
+            list.classList.add("report-list");
+            trend.classList.add("report-trend");
+            list.querySelector(".list-period-section").remove();
+            trend.querySelector(".trend-period-section").remove();
+            const period = document.createElement("p");
+            period.textContent = printPeriod.textContent;
+            list.querySelector(".records-header").after(period);
+            for (const page of [list, trend]) {
+                page.querySelectorAll("button, .print-chart-image").forEach(el => el.remove());
             }
-            renderRecordsTable(...selectedPrintPeriod);
-
-            for (const chart of [sleepChart, moodChart, categoryChart]) {
-                const area = chart.canvas.parentElement;
-                chart.resize(area.clientWidth - 2, area.clientHeight - 2);
-                chart.update("none");
-                // Draw before reading the canvas, even if the browser has not painted a frame yet.
-                chart.draw();
-                const image = document.createElement("img");
+            renderRecordsTable(...selectedPrintPeriod, list);
+            if (!printIncludeMemo.checked) {
+                list.querySelectorAll(".memo-column, .memo-cell, thead th:last-child").forEach(el => el.remove());
+            }
+            // Render at a fixed print size, independent of the phone viewport.
+            canvases.forEach(canvas => {
+                canvas.removeAttribute("style");
+                canvas.width = 487;
+                canvas.height = 205;
+            });
+            if (!renderTrendCharts(...selectedPrintPeriod, trend)) return;
+            trend.querySelector(".satisfaction-trend-block").remove();
+            const images = [];
+            for (const canvas of trend.querySelectorAll("canvas")) {
+                const image = new Image();
                 image.className = "print-chart-image";
-                image.alt = "";
-                image.src = chart.toBase64Image();
-                area.appendChild(image);
+                image.alt = canvas.closest(".trend-block").querySelector("h2").textContent.trim();
+                image.src = Chart.getChart(canvas).toBase64Image();
+                canvas.replaceWith(image);
+                images.push(image);
             }
-
-            // Wait for the images before opening the browser's print preview.
-            const images = trendPage.querySelectorAll(".print-chart-image");
-            Promise.all(Array.from(images, image => image.decode()))
-                .then(() => {
-                    if (activePrint !== job) return;
-                    // Safari may suppress printing without firing either print event.
-                    job.timer = window.setTimeout(() => {
-                        if (activePrint === job && !window.matchMedia("print").matches) {
-                            clearCombinedPrint();
-                        }
-                    }, 1500);
-                    window.print();
-                })
-                .catch(error => {
-                    if (activePrint === job) handlePrintError(error);
-                });
+            for (const page of [list, trend]) {
+                page.removeAttribute("id");
+                page.querySelectorAll("[id]").forEach(el => el.removeAttribute("id"));
+                page.querySelectorAll("select, label, .mood-chart-note").forEach(el => el.remove());
+            }
+            content.replaceChildren(list, trend);
+            attached = true;
+            document.body.classList.add("combined-print");
+            preview.hidden = false;
+            preview.scrollTop = 0;
+            back.focus();
+            printReport.disabled = true;
+            await Promise.all(images.map(image => image.decode()));
+            if (content.contains(list)) printReport.disabled = false;
         } catch (error) {
-            handlePrintError(error);
+            console.error(error);
+            if (attached && !content.contains(list)) return;
+            closePreview();
+            window.alert("プレビューを作成できませんでした。もう一度お試しください。");
+        } finally {
+            if (typeof Chart !== "undefined") canvases.forEach(canvas => Chart.getChart(canvas)?.destroy());
         }
     });
-
-    function handlePrintError(error) {
-        console.error(error);
-        clearCombinedPrint();
-        window.alert("印刷の準備ができませんでした。もう一度お試しください。");
-    }
-
-    let activePrint = null;
-
-    window.addEventListener("beforeprint", () => {
-        if (activePrint) window.clearTimeout(activePrint.timer);
-    });
-
-    function clearCombinedPrint() {
-        const activeJob = activePrint;
-        if (activeJob) window.clearTimeout(activeJob.timer);
-        activePrint = null;
-        document.body.classList.remove("combined-print", "print-without-memo");
-        trendPage.querySelectorAll(".print-chart-image").forEach(image => image.remove());
-        if (!trendPage.hidden && activeJob?.timer) renderTrendCharts();
-    }
-
-    window.addEventListener("afterprint", clearCombinedPrint);
 
     document.addEventListener("click", function (event) {
         const clickedInside =
