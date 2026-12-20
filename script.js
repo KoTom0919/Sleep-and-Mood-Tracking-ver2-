@@ -1234,6 +1234,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     function hideAllPages() {
+        if (document.body.classList.contains("combined-print")) clearCombinedPrint();
         recordPage.hidden = true;
         listPage.hidden = true;
         trendPage.hidden = true;
@@ -1730,6 +1731,9 @@ document.addEventListener("DOMContentLoaded", function () {
             return;
         }
 
+        if (activePrint) clearCombinedPrint();
+        const job = {};
+        activePrint = job;
         document.body.classList.add("combined-print");
         document.body.classList.toggle("print-without-memo", !printIncludeMemo.checked);
 
@@ -1756,8 +1760,19 @@ document.addEventListener("DOMContentLoaded", function () {
             // Wait for the images before opening the browser's print preview.
             const images = trendPage.querySelectorAll(".print-chart-image");
             Promise.all(Array.from(images, image => image.decode()))
-                .then(() => window.print())
-                .catch(handlePrintError);
+                .then(() => {
+                    if (activePrint !== job) return;
+                    // Safari may suppress printing without firing either print event.
+                    job.timer = window.setTimeout(() => {
+                        if (activePrint === job && !window.matchMedia("print").matches) {
+                            clearCombinedPrint();
+                        }
+                    }, 1500);
+                    window.print();
+                })
+                .catch(error => {
+                    if (activePrint === job) handlePrintError(error);
+                });
         } catch (error) {
             handlePrintError(error);
         }
@@ -1769,9 +1784,19 @@ document.addEventListener("DOMContentLoaded", function () {
         window.alert("印刷の準備ができませんでした。もう一度お試しください。");
     }
 
+    let activePrint = null;
+
+    window.addEventListener("beforeprint", () => {
+        if (activePrint) window.clearTimeout(activePrint.timer);
+    });
+
     function clearCombinedPrint() {
+        const activeJob = activePrint;
+        if (activeJob) window.clearTimeout(activeJob.timer);
+        activePrint = null;
         document.body.classList.remove("combined-print", "print-without-memo");
         trendPage.querySelectorAll(".print-chart-image").forEach(image => image.remove());
+        if (!trendPage.hidden && activeJob?.timer) renderTrendCharts();
     }
 
     window.addEventListener("afterprint", clearCombinedPrint);
