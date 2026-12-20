@@ -1701,7 +1701,56 @@ document.addEventListener("DOMContentLoaded", function () {
     const printReport = document.getElementById("report-print");
     let returnFocus;
 
+    const createPdf = document.getElementById("pdf-create");
+    const sharePdf = document.getElementById("pdf-share");
+    const savePdf = document.getElementById("pdf-save");
+    const pdfStatus = document.getElementById("pdf-status");
+    let exportJob;
+
+    createPdf.addEventListener("click", async () => {
+        const job = new AbortController();
+        exportJob = job;
+        createPdf.disabled = true;
+        pdfStatus.textContent = "PDFを作成中…";
+        try {
+            const blob = await buildReportPdf(content, job.signal);
+            if (exportJob !== job) return;
+            const name = "report-" + formatDate(new Date()) + ".pdf";
+            job.file = new File([blob], name, { type: "application/pdf" });
+            savePdf.download = name;
+            savePdf.href = URL.createObjectURL(blob);
+            savePdf.hidden = false;
+            createPdf.hidden = true;
+            pdfStatus.textContent = "パスワードなし";
+            sharePdf.hidden = !(navigator.share && navigator.canShare?.({ files: [job.file] }));
+        } catch (error) {
+            if (exportJob !== job) return;
+            createPdf.disabled = false;
+            pdfStatus.textContent = "作成できませんでした。期間を短くして再試行してください。";
+        }
+    });
+
+    // File sharing needs a fresh user gesture after asynchronous PDF generation.
+    sharePdf.addEventListener("click", async () => {
+        const job = exportJob;
+        if (!job?.file) return;
+        try {
+            await navigator.share({ files: [job.file] });
+        } catch (error) {
+            if (exportJob === job && error.name !== "AbortError") {
+                pdfStatus.textContent = "共有できませんでした。「PDFを保存」をお試しください。";
+            }
+        }
+    });
+
     function closePreview() {
+        exportJob?.abort();
+        exportJob = null;
+        if (savePdf.hasAttribute("href")) URL.revokeObjectURL(savePdf.href);
+        savePdf.removeAttribute("href");
+        savePdf.hidden = sharePdf.hidden = true;
+        createPdf.hidden = false;
+        pdfStatus.textContent = "パスワードなし";
         preview.hidden = true;
         document.body.classList.remove("combined-print");
         content.replaceChildren();
@@ -1766,9 +1815,9 @@ document.addEventListener("DOMContentLoaded", function () {
             preview.hidden = false;
             preview.scrollTop = 0;
             back.focus();
-            printReport.disabled = true;
+            createPdf.disabled = printReport.disabled = true;
             await Promise.all(images.map(image => image.decode()));
-            if (content.contains(list)) printReport.disabled = false;
+            if (content.contains(list)) createPdf.disabled = printReport.disabled = false;
         } catch (error) {
             console.error(error);
             if (attached && !content.contains(list)) return;
